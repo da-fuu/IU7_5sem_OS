@@ -1,0 +1,50 @@
+CC = cc
+CFLAGS = -g -O2 -Wall -Wextra -I/usr/include/tirpc -D_REENTRANT
+LDLIBS = -lnsl -lpthread -ltirpc
+
+# Tunables (you can override from command line):
+# make -f Makefile.bakery CFLAGS+=" -DGET_WORK_USEC=50000 -DSERVICE_USEC=0"
+# GET_WORK_USEC controls ticket issuance time.
+# SERVICE_USEC controls BAKERY_PROC service time.
+#
+# Important for experiment: compare GET_NUMBER only (bench client)
+
+COMMON_OBJS = bakery_xdr.o bakery_clnt.o
+
+all: bakery_server_join bakery_server_mutex_async bakery_client_bench
+
+bakery_xdr.o: bakery_xdr.c bakery.h
+	$(CC) $(CFLAGS) -c -o $@ $<
+
+bakery_clnt.o: bakery_clnt.c bakery.h
+	$(CC) $(CFLAGS) -c -o $@ $<
+
+# ---------- server join (sync GET_NUMBER) ----------
+bakery_svc_join.o: bakery_svc.c bakery.h
+	$(CC) $(CFLAGS) -c -o $@ $<
+
+bakery_server_join.o: bakery_server_join.c bakery.h
+	$(CC) $(CFLAGS) -c -o $@ $<
+
+bakery_server_join: bakery_svc_join.o bakery_xdr.o bakery_server_join.o
+	$(CC) $(CFLAGS) -o $@ $^ $(LDLIBS)
+
+# ---------- server mutex async (ASYNC GET_NUMBER) ----------
+bakery_svc_async.o: bakery_svc.c bakery.h
+	$(CC) $(CFLAGS) -DASYNC_GET_NUMBER=1 -c -o $@ $<
+
+bakery_server_mutex_async.o: bakery_server_mutex_async.c bakery.h
+	$(CC) $(CFLAGS) -c -o $@ $<
+
+bakery_server_mutex_async: bakery_svc_async.o bakery_xdr.o bakery_server_mutex_async.o
+	$(CC) $(CFLAGS) -o $@ $^ $(LDLIBS)
+
+# ---------- bench client ----------
+bakery_client_bench.o: bakery_client_bench.c bakery.h
+	$(CC) $(CFLAGS) -c -o $@ $<
+
+bakery_client_bench: bakery_client_bench.o $(COMMON_OBJS)
+	$(CC) $(CFLAGS) -o $@ $^ $(LDLIBS)
+
+clean:
+	rm -f *.o bakery_server_join bakery_server_mutex_async bakery_client_bench
